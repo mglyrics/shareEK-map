@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SeoSettings } from '../src/types/database';
+import type { SeoSettings } from '../src/types/database.js';
 import {
   CATEGORY_LABELS,
   CONDITION_LABELS,
   PURPOSE_LABELS,
   formatAreaSqm,
   formatEgpPrice,
-} from '../src/utils/formatters';
+} from '../src/utils/formatters.js';
 import {
   CANONICAL_ORIGIN,
   buildBreadcrumbJsonLd,
@@ -25,7 +25,7 @@ import {
   resolveOgImageUrl,
   serializeJsonLdSafe,
   truncateSeoText,
-} from '../src/utils/seo';
+} from '../src/utils/seo.js';
 import {
   fetchActiveLocationsServer,
   fetchPublishedPropertiesByLocationServer,
@@ -33,7 +33,7 @@ import {
   fetchSeoSettingsServer,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from './_supabase';
+} from './_supabase.js';
 
 interface RenderedPageMeta {
   statusCode: number;

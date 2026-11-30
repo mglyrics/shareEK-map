@@ -1,11 +1,11 @@
-import type { PropertyListing, SeoSettings } from '../types/database';
+import type { PropertyListing, SeoSettings } from '../types/database.js';
 import {
   CATEGORY_LABELS,
   CONDITION_LABELS,
   PURPOSE_LABELS,
   formatAreaSqm,
   formatEgpPrice,
-} from './formatters';
+} from './formatters.js';
 
 export const CANONICAL_ORIGIN = 'https://www.share-ek.com';
 export const DEFAULT_OG_IMAGE_PATH = '/og-shareek.jpg';

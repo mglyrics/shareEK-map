@@ -1,4 +1,4 @@
-import type { DbMemberType } from '../integrations/supabase/types';
+import type { DbMemberType } from '../integrations/supabase/types.js';
 import {
   AdminRole,
   ListingPlanType,
@@ -8,7 +8,7 @@ import {
   PropertyCategory,
   PropertyCondition,
   PropertyPurpose,
-} from '../types/database';
+} from '../types/database.js';
 
 export const ADMIN_WHATSAPP_NUMBER = '01100602788';
 export const ADMIN_WHATSAPP_INTERNATIONAL = '201100602788';

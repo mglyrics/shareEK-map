@@ -1,9 +1,9 @@
-import { normalizeCanonicalOrigin } from '../src/utils/seo';
+import { normalizeCanonicalOrigin } from '../src/utils/seo.js';
 import {
   fetchSeoSettingsServer,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from './_supabase';
+} from './_supabase.js';
 
 export function buildRobotsTxt(origin: string, allowPublicIndexing: boolean): string {
   const base = normalizeCanonicalOrigin(origin);

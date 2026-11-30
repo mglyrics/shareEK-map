@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CANONICAL_ORIGIN } from '../src/utils/seo';
+import { CANONICAL_ORIGIN } from '../src/utils/seo.js';
 import {
   UUID_REGEX,
   fetchSignedPropertyCoverBytes,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from './_supabase';
+} from './_supabase.js';
 
 function sendFallbackOgImage(res: VercelLikeResponse): void {
   const ogPath = path.resolve(process.cwd(), 'public', 'og-shareek.jpg');

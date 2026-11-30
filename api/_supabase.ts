@@ -1,4 +1,4 @@
-import type { PropertyListing, SeoSettings } from '../src/types/database';
+import type { PropertyListing, SeoSettings } from '../src/types/database.js';
 import {
   ListingPlanType,
   ListingStatus,
@@ -6,8 +6,8 @@ import {
   PropertyCategory,
   PropertyCondition,
   PropertyPurpose,
-} from '../src/types/database';
-import { DEFAULT_SEO_FALLBACK, normalizeCanonicalOrigin } from '../src/utils/seo';
+} from '../src/types/database.js';
+import { DEFAULT_SEO_FALLBACK, normalizeCanonicalOrigin } from '../src/utils/seo.js';
 
 export interface VercelLikeRequest {
   url?: string;

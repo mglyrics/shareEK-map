@@ -1,4 +1,4 @@
-import { buildCanonicalUrl, escapeHtml, normalizeCanonicalOrigin } from '../src/utils/seo';
+import { buildCanonicalUrl, escapeHtml, normalizeCanonicalOrigin } from '../src/utils/seo.js';
 import {
   fetchActiveLocationsServer,
   fetchPublishedPropertiesForSitemapServer,
@@ -7,7 +7,7 @@ import {
   type PublicPropertySitemapRow,
   type VercelLikeRequest,
   type VercelLikeResponse,
-} from './_supabase';
+} from './_supabase.js';
 
 interface SitemapEntry {
   loc: string;
