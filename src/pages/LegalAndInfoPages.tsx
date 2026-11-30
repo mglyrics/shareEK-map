@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, MessageSquare, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
+import { SeoHead } from '../components/SeoHead';
 import {
   DEFAULT_LEGAL_PAGES,
   DEFAULT_PAYMENT_CHANNELS,
@@ -10,10 +11,20 @@ import {
 } from '../services/settingsService';
 import { LegalPageDocument, LegalPageKey } from '../types/database';
 import { buildWhatsAppLink } from '../utils/formatters';
+import { buildBreadcrumbJsonLd } from '../utils/seo';
 
 export const AboutPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[960px] px-4 py-10 sm:px-6 lg:px-8">
+      <SeoHead
+        title="من نحن — شريك العقاري | منصة العقارات المصرية"
+        description="تعرف على منصة ShareEK – شريك العقاري ودورها كسوق عقاري مصري يغطي 27 محافظة والمدن الجديدة مع فصل واضح لطروحات الدولة."
+        canonicalPath="/about"
+        jsonLd={buildBreadcrumbJsonLd([
+          { name: 'الرئيسية', path: '/' },
+          { name: 'من نحن', path: '/about' },
+        ])}
+      />
       <h1 className="text-3xl font-extrabold text-navy-900">من نحن — شريك العقاري</h1>
       <p className="mt-4 text-base leading-loose text-slate-700">
         منصة شريك العقاري (ShareEK) هي سوق إلكتروني مصري متخصص في الإعلانات العقارية عبر
@@ -75,8 +86,25 @@ const ManagedLegalDocumentPage: React.FC<{ pageKey: LegalPageKey }> = ({ pageKey
     };
   }, [pageKey]);
 
+  const legalPathMap: Record<LegalPageKey, string> = {
+    privacy: '/privacy',
+    terms: '/terms',
+    disclaimer: '/disclaimer',
+    ad_policy: '/ad-policy',
+  };
+  const canonicalPath = legalPathMap[pageKey];
+
   return (
     <div className="mx-auto max-w-[960px] px-4 py-10 sm:px-6 lg:px-8">
+      <SeoHead
+        title={`${doc.title} | ShareEK – شريك العقاري`}
+        description={doc.subtitle || `${doc.title} الخاصة بمنصة شريك العقاري — ShareEK.`}
+        canonicalPath={canonicalPath}
+        jsonLd={buildBreadcrumbJsonLd([
+          { name: 'الرئيسية', path: '/' },
+          { name: doc.title, path: canonicalPath },
+        ])}
+      />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-3xl font-extrabold text-navy-900">{doc.title}</h1>
         {doc.updatedAt ? (
@@ -187,6 +215,15 @@ export const ContactPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[1040px] px-4 py-10 sm:px-6 lg:px-8">
+      <SeoHead
+        title="تواصل معنا | ShareEK – شريك العقاري"
+        description="تواصل مع إدارة منصة شريك العقاري للاستفسارات الإدارية ومتابعة تفعيل الباقات المدفوعة والمراسلات القانونية."
+        canonicalPath="/contact"
+        jsonLd={buildBreadcrumbJsonLd([
+          { name: 'الرئيسية', path: '/' },
+          { name: 'تواصل معنا', path: '/contact' },
+        ])}
+      />
       <h1 className="text-3xl font-extrabold text-navy-900">تواصل معنا</h1>
       <p className="mt-2 text-sm text-slate-600">
         للاستفسارات الإدارية، متابعة طلبات الدفع للباقات المدفوعة، أو المراسلات القانونية.

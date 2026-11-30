@@ -8,6 +8,7 @@ import {
   formatAreaSqm,
   formatEgpPrice,
 } from '../utils/formatters';
+import { buildPropertyImageAlt, buildPropertyPath } from '../utils/seo';
 import { ImageWithFallback } from './ImageWithFallback';
 
 interface PropertyCardProps {
@@ -23,15 +24,17 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
 }) => {
   const coverImage = property.media[0];
   const isFeatured = property.planType === ListingPlanType.Featured;
+  const propertyPath = buildPropertyPath(property);
+  const descriptiveAlt = coverImage?.altText?.trim() || buildPropertyImageAlt(property, 0);
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-transform duration-200 hover:-translate-y-0.5 hover:border-slate-300">
       {/* 4:3 Image Frame */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
-        <Link to={`/properties/${property.id}`} className="block h-full w-full">
+        <Link to={propertyPath} className="block h-full w-full">
           <ImageWithFallback
             src={coverImage?.thumbnailUrl || coverImage?.displayUrl}
-            alt={coverImage?.altText || property.title}
+            alt={descriptiveAlt}
             fallbackTitle={property.title}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           />
@@ -81,7 +84,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           {/* Primary Title */}
           <h3 className="mt-2 line-clamp-2 text-base font-bold leading-snug text-navy-900">
             <Link
-              to={`/properties/${property.id}`}
+              to={propertyPath}
               className="hover:text-emerald-700"
             >
               {property.title}

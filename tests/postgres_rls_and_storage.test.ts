@@ -20,6 +20,7 @@ const MIGRATION_FILES = [
   '202611230008_backfill_profiles_role_rpc_and_media_order.sql',
   '202611240009_super_admin_delete_user.sql',
   '202611250010_super_admin_only_delete_export_reports.sql',
+  '202611300011_public_seo_settings_policy.sql',
 ] as const;
 
 type RoleActor =
@@ -1707,6 +1708,79 @@ describe('ShareEK Isolated Clean PostgreSQL Engine: Sequential Migrations, RLS, 
       tx.query(`DELETE FROM public.export_jobs WHERE id = '${jobId}' RETURNING id;`)
     );
     expect(superDelJob).toHaveLength(1);
+
+    await db.close();
+  }, 30_000);
+
+  it('15. allows public anon read of seo_settings and restricts seo_settings writes strictly to super_admin', async () => {
+    const db = new PGlite({ extensions: { pgcrypto, pg_trgm } });
+    await db.waitReady;
+    await setupSupabaseCompatShim(db);
+    for (const file of MIGRATION_FILES) {
+      await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8'));
+    }
+    await grantDefaultSupabaseTablePrivileges(db);
+
+    const uSuper = '70000000-0000-4000-8000-000000000001';
+    const uAdmin = '70000000-0000-4000-8000-000000000002';
+    const uBuyer = '70000000-0000-4000-8000-000000000003';
+
+    await db.exec(`
+      INSERT INTO auth.users (id, email, raw_user_meta_data, email_confirmed_at)
+      VALUES
+        ('${uSuper}', 'super_seo@share-ek.com', '{"full_name":"سوبر أدمن SEO","phone":"01000000021","member_type":"owner"}', now()),
+        ('${uAdmin}', 'admin_seo@share-ek.com', '{"full_name":"أدمن عادي SEO","phone":"01000000022","member_type":"owner"}', now()),
+        ('${uBuyer}', 'buyer_seo@share-ek.com', '{"full_name":"مستخدم SEO","phone":"01000000023","member_type":"buyer"}', now());
+
+      INSERT INTO public.admin_roles (user_id, role, assigned_by, is_active)
+      VALUES
+        ('${uSuper}', 'super_admin', '${uSuper}', true),
+        ('${uAdmin}', 'admin', '${uSuper}', true);
+    `);
+
+    // 1. Anon visitor can read seeded seo_settings cleanly
+    const { rows: anonSeo } = await asActor(db, { kind: 'anon' }, (tx) =>
+      tx.query<{ key: string; value: Record<string, unknown> }>(
+        `SELECT key, value FROM public.site_settings WHERE key = 'seo_settings';`
+      )
+    );
+    expect(anonSeo).toHaveLength(1);
+    expect(anonSeo[0].value.canonicalOrigin).toBe('https://www.share-ek.com');
+
+    // 2. Buyer and regular admin CANNOT update seo_settings (neither via RPC nor direct RLS)
+    await expect(
+      asActor(db, { kind: 'authenticated', uid: uBuyer }, (tx) =>
+        tx.exec(`SELECT public.update_site_setting_with_log('seo_settings', '{"canonicalOrigin":"https://evil.example"}'::jsonb, NULL);`)
+      )
+    ).rejects.toThrow();
+
+    await expect(
+      asActor(db, { kind: 'authenticated', uid: uAdmin }, (tx) =>
+        tx.exec(`SELECT public.update_site_setting_with_log('seo_settings', '{"canonicalOrigin":"https://evil.example"}'::jsonb, NULL);`)
+      )
+    ).rejects.toThrow(/super_admin/);
+
+    const { rows: adminDirectUpd } = await asActor(db, { kind: 'authenticated', uid: uAdmin }, (tx) =>
+      tx.query(`UPDATE public.site_settings SET value = '{"canonicalOrigin":"https://evil.example"}'::jsonb WHERE key = 'seo_settings' RETURNING key;`)
+    );
+    expect(adminDirectUpd).toHaveLength(0);
+
+    // 3. Regular admin CAN still update non-SEO settings (e.g. free_listing_days)
+    await asActor(db, { kind: 'authenticated', uid: uAdmin }, (tx) =>
+      tx.exec(`SELECT public.update_site_setting_with_log('free_listing_days', '{"days": 10}'::jsonb, NULL);`)
+    );
+
+    // 4. super_admin CAN update seo_settings via audited RPC
+    await asActor(db, { kind: 'authenticated', uid: uSuper }, (tx) =>
+      tx.exec(`SELECT public.update_site_setting_with_log('seo_settings', '{"siteName":"ShareEK – شريك العقاري","canonicalOrigin":"https://www.share-ek.com","allowPublicIndexing":true}'::jsonb, 'Updated by test');`)
+    );
+
+    const { rows: updatedSeo } = await asActor(db, { kind: 'anon' }, (tx) =>
+      tx.query<{ value: Record<string, unknown> }>(
+        `SELECT value FROM public.site_settings WHERE key = 'seo_settings';`
+      )
+    );
+    expect(updatedSeo[0].value.siteName).toBe('ShareEK – شريك العقاري');
 
     await db.close();
   }, 30_000);

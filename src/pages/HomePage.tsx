@@ -5,20 +5,24 @@ import { ImageWithFallback } from '../components/ImageWithFallback';
 import { PhaseNoticeBanner } from '../components/PhaseNoticeBanner';
 import { PropertyCard } from '../components/PropertyCard';
 import { SearchFilterBar } from '../components/SearchFilterBar';
+import { SeoHead } from '../components/SeoHead';
 import { useFavorites } from '../hooks/useFavorites';
 import { getGovernmentProjects } from '../services/projectService';
-import { getFeaturedProperties } from '../services/propertyService';
+import { getFeaturedProperties, getGovernorates } from '../services/propertyService';
 import {
   DEFAULT_FREE_LISTING_DAYS,
   DEFAULT_LISTING_PRICING,
   DEFAULT_PAYMENT_CHANNELS,
+  DEFAULT_SEO_SETTINGS,
   getPublicSettings,
 } from '../services/settingsService';
 import {
   GovernmentProject,
+  LocationNode,
   PropertyCategory,
   PropertyListing,
   PropertyPurpose,
+  SeoSettings,
 } from '../types/database';
 import {
   PROJECT_STATUS_LABELS,
@@ -26,6 +30,7 @@ import {
   buildWhatsAppLink,
   formatArabicDate,
 } from '../utils/formatters';
+import { buildOrganizationJsonLd, buildWebsiteJsonLd } from '../utils/seo';
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -47,6 +52,8 @@ export const HomePage: React.FC = () => {
     DEFAULT_LISTING_PRICING.featured['7'] ?? 100
   );
   const [whatsappNumber, setWhatsappNumber] = useState(DEFAULT_PAYMENT_CHANNELS.whatsapp);
+  const [seoSettings, setSeoSettings] = useState<SeoSettings>(DEFAULT_SEO_SETTINGS);
+  const [governorates, setGovernorates] = useState<LocationNode[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -56,7 +63,8 @@ export const HomePage: React.FC = () => {
       getFeaturedProperties(6),
       getGovernmentProjects(),
       getPublicSettings(),
-    ]).then(([propRes, projRes, settings]) => {
+      getGovernorates(),
+    ]).then(([propRes, projRes, settings, govs]) => {
       if (!active) return;
       setAllFeatured(propRes.items);
       setOfficialProjects(projRes.items.slice(0, 3));
@@ -65,6 +73,8 @@ export const HomePage: React.FC = () => {
       setMinPaidPrice(Math.min(...Object.values(settings.pricing.paid || { '7': 50 })));
       setMinFeaturedPrice(Math.min(...Object.values(settings.pricing.featured || { '7': 100 })));
       setWhatsappNumber(settings.paymentChannels.whatsapp);
+      setSeoSettings(settings.seo);
+      setGovernorates(govs.filter((g) => g.slug));
       setLoading(false);
     });
 
@@ -88,8 +98,23 @@ export const HomePage: React.FC = () => {
     navigate(qs ? `/search?${qs}` : '/search');
   };
 
+  const homeJsonLd = useMemo(
+    () => [buildOrganizationJsonLd(seoSettings), buildWebsiteJsonLd(seoSettings)],
+    [seoSettings]
+  );
+
   return (
     <div>
+      <SeoHead
+        title={seoSettings.defaultTitle}
+        description={seoSettings.defaultDescription}
+        canonicalPath="/"
+        ogType="website"
+        ogImage={seoSettings.defaultOgImageUrl}
+        ogImageAlt={seoSettings.siteName}
+        jsonLd={homeJsonLd}
+        seoSettings={seoSettings}
+      />
       {/* 1. Hero Section */}
       <section className="relative overflow-hidden bg-navy-950 text-white">
         <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -129,6 +154,7 @@ export const HomePage: React.FC = () => {
                   src="/src/assets/images/hero_egypt_skyline_1795256254684.jpg"
                   alt="أبراج سكنية حديثة وشوارع خضراء في القاهرة الجديدة بمصر"
                   loading="eager"
+                  fetchPriority="high"
                   fallbackTitle="شريك العقاري - مصر"
                   className="h-full w-full object-cover"
                 />
@@ -400,6 +426,42 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </section>
+      {/* 5. Crawlable Egyptian Governorates Quick Directory */}
+      {governorates.length > 0 ? (
+        <section className="border-t border-slate-200 bg-white py-12">
+          <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-extrabold text-navy-900 sm:text-2xl">
+                  عقارات حسب المحافظة في مصر
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  تصفح العقارات المتاحة للبيع والإيجار مباشرة داخل محافظات مصر والمدن الجديدة.
+                </p>
+              </div>
+              <Link
+                to="/locations"
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 hover:text-emerald-800"
+              >
+                <span>دليل المحافظات والمدن</span>
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              {governorates.slice(0, 18).map((gov) => (
+                <Link
+                  key={gov.id}
+                  to={`/gov/${gov.slug}`}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-navy-900 transition-colors hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-800"
+                >
+                  عقارات {gov.nameAr}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 };

@@ -6,6 +6,7 @@ interface ImageWithFallbackProps {
   alt: string;
   className?: string;
   loading?: 'lazy' | 'eager';
+  fetchPriority?: 'high' | 'low' | 'auto';
   fallbackTitle?: string;
 }
 
@@ -14,6 +15,7 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
   alt,
   className = 'h-full w-full object-cover',
   loading = 'lazy',
+  fetchPriority,
   fallbackTitle,
 }) => {
   const [hasError, setHasError] = useState(false);
@@ -40,6 +42,8 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
       src={src}
       alt={alt}
       loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
       className={className}

@@ -4,10 +4,27 @@ import type {
   LegalPagesSettings,
   ListingPricingSettings,
   PaymentChannelsSettings,
+  SeoSettings,
 } from '../types/database';
 import { ADMIN_WHATSAPP_NUMBER, isSchemaMissingError } from '../utils/formatters';
 
 export const DEFAULT_FREE_LISTING_DAYS = 7;
+
+export const DEFAULT_SEO_SETTINGS: SeoSettings = {
+  siteName: 'ShareEK – شريك العقاري',
+  siteTagline: 'منصة العقارات المصرية',
+  defaultTitle: 'ShareEK – شريك العقاري | عقارات للبيع والإيجار في مصر',
+  defaultDescription:
+    'منصة شريك العقاري — سوق العقارات المصري للبحث والإعلان عن الشقق والفيلات والأراضي والوحدات التجارية والإدارية في 27 محافظة والمدن الجديدة.',
+  defaultOgImageUrl: 'https://www.share-ek.com/og-shareek.jpg',
+  canonicalOrigin: 'https://www.share-ek.com',
+  primaryCountry: 'EG',
+  primaryRegionLabel: 'جمهورية مصر العربية',
+  allowPublicIndexing: true,
+  officialContactEnabled: true,
+  officialWhatsApp: ADMIN_WHATSAPP_NUMBER,
+  officialEmail: '',
+};
 
 export const DEFAULT_LISTING_PRICING: ListingPricingSettings = {
   currency: 'EGP',
@@ -109,17 +126,35 @@ export interface PublicPlatformSettings {
   pricing: ListingPricingSettings;
   paymentChannels: PaymentChannelsSettings;
   legalPages: LegalPagesSettings;
+  seo: SeoSettings;
   schemaMissing: boolean;
 }
 
-export async function getPublicSettings(): Promise<PublicPlatformSettings> {
+let cachedSettings: PublicPlatformSettings | null = null;
+let cachedSettingsAt = 0;
+
+export function clearPublicSettingsCache(): void {
+  cachedSettings = null;
+  cachedSettingsAt = 0;
+}
+
+export function getCachedPublicSettings(): PublicPlatformSettings | null {
+  return cachedSettings;
+}
+
+export async function getPublicSettings(forceRefresh = false): Promise<PublicPlatformSettings> {
   const defaults: PublicPlatformSettings = {
     freeListingDays: DEFAULT_FREE_LISTING_DAYS,
     pricing: DEFAULT_LISTING_PRICING,
     paymentChannels: DEFAULT_PAYMENT_CHANNELS,
     legalPages: DEFAULT_LEGAL_PAGES,
+    seo: DEFAULT_SEO_SETTINGS,
     schemaMissing: false,
   };
+
+  if (!forceRefresh && cachedSettings && Date.now() - cachedSettingsAt < 60_000) {
+    return cachedSettings;
+  }
 
   if (!isSupabaseConfigured || !supabase) {
     return defaults;
@@ -128,7 +163,13 @@ export async function getPublicSettings(): Promise<PublicPlatformSettings> {
   const { data, error } = await supabase
     .from('site_settings')
     .select('key, value')
-    .in('key', ['free_listing_days', 'listing_pricing', 'payment_channels', 'legal_pages']);
+    .in('key', [
+      'free_listing_days',
+      'listing_pricing',
+      'payment_channels',
+      'legal_pages',
+      'seo_settings',
+    ]);
 
   if (error) {
     return {
@@ -165,9 +206,63 @@ export async function getPublicSettings(): Promise<PublicPlatformSettings> {
         disclaimer: incoming.disclaimer ?? DEFAULT_LEGAL_PAGES.disclaimer,
         ad_policy: incoming.ad_policy ?? DEFAULT_LEGAL_PAGES.ad_policy,
       };
+    } else if (row.key === 'seo_settings') {
+      const incoming = val as Partial<SeoSettings>;
+      result.seo = {
+        siteName:
+          typeof incoming.siteName === 'string' && incoming.siteName.trim()
+            ? incoming.siteName.trim()
+            : DEFAULT_SEO_SETTINGS.siteName,
+        siteTagline:
+          typeof incoming.siteTagline === 'string' && incoming.siteTagline.trim()
+            ? incoming.siteTagline.trim()
+            : DEFAULT_SEO_SETTINGS.siteTagline,
+        defaultTitle:
+          typeof incoming.defaultTitle === 'string' && incoming.defaultTitle.trim()
+            ? incoming.defaultTitle.trim()
+            : DEFAULT_SEO_SETTINGS.defaultTitle,
+        defaultDescription:
+          typeof incoming.defaultDescription === 'string' && incoming.defaultDescription.trim()
+            ? incoming.defaultDescription.trim()
+            : DEFAULT_SEO_SETTINGS.defaultDescription,
+        defaultOgImageUrl:
+          typeof incoming.defaultOgImageUrl === 'string' && incoming.defaultOgImageUrl.trim()
+            ? incoming.defaultOgImageUrl.trim()
+            : DEFAULT_SEO_SETTINGS.defaultOgImageUrl,
+        canonicalOrigin:
+          typeof incoming.canonicalOrigin === 'string' && incoming.canonicalOrigin.trim()
+            ? incoming.canonicalOrigin.trim().replace(/\/+$/, '')
+            : DEFAULT_SEO_SETTINGS.canonicalOrigin,
+        primaryCountry:
+          typeof incoming.primaryCountry === 'string' && incoming.primaryCountry.trim()
+            ? incoming.primaryCountry.trim()
+            : DEFAULT_SEO_SETTINGS.primaryCountry,
+        primaryRegionLabel:
+          typeof incoming.primaryRegionLabel === 'string' && incoming.primaryRegionLabel.trim()
+            ? incoming.primaryRegionLabel.trim()
+            : DEFAULT_SEO_SETTINGS.primaryRegionLabel,
+        allowPublicIndexing:
+          typeof incoming.allowPublicIndexing === 'boolean'
+            ? incoming.allowPublicIndexing
+            : DEFAULT_SEO_SETTINGS.allowPublicIndexing,
+        officialContactEnabled:
+          typeof incoming.officialContactEnabled === 'boolean'
+            ? incoming.officialContactEnabled
+            : DEFAULT_SEO_SETTINGS.officialContactEnabled,
+        officialWhatsApp:
+          typeof incoming.officialWhatsApp === 'string'
+            ? incoming.officialWhatsApp.trim()
+            : DEFAULT_SEO_SETTINGS.officialWhatsApp,
+        officialEmail:
+          typeof incoming.officialEmail === 'string'
+            ? incoming.officialEmail.trim()
+            : DEFAULT_SEO_SETTINGS.officialEmail,
+      };
     }
   }
 
+  cachedSettings = result;
+  cachedSettingsAt = Date.now();
   return result;
 }
 

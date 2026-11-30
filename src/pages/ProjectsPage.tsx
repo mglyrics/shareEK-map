@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Landmark } from 'lucide-react';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { PhaseNoticeBanner } from '../components/PhaseNoticeBanner';
+import { SeoHead } from '../components/SeoHead';
 import { getGovernmentProjects } from '../services/projectService';
 import { GovernmentProject } from '../types/database';
 import { PROJECT_STATUS_LABELS, formatArabicDate } from '../utils/formatters';
+import { buildBreadcrumbJsonLd } from '../utils/seo';
 
 export const ProjectsPage: React.FC = () => {
   const [projects, setProjects] = useState<GovernmentProject[]>([]);
@@ -40,6 +42,15 @@ export const ProjectsPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <SeoHead
+        title="المدن الجديدة ومشاريع الإسكان الحكومية | ShareEK – شريك العقاري"
+        description="متابعة طروحات ومشاريع الدولة والمدن الجديدة في مصر (هيئة المجتمعات العمرانية، سكن لكل المصريين، بيت الوطن، العاصمة الإدارية) مع توثيق المصادر الرسمية."
+        canonicalPath="/projects"
+        jsonLd={buildBreadcrumbJsonLd([
+          { name: 'الرئيسية', path: '/' },
+          { name: 'المدن الجديدة ومشاريع الدولة', path: '/projects' },
+        ])}
+      />
       <div className="border-b border-slate-200 pb-6">
         <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-700">
           <Landmark className="h-4 w-4" aria-hidden="true" />

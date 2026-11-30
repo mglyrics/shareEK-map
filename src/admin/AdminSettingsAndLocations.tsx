@@ -26,6 +26,7 @@ import {
   LocationNode,
   PaymentChannelsSettings,
   ProjectStatus,
+  SeoSettings,
 } from '../types/database';
 import { PROJECT_STATUS_LABELS, formatArabicDate } from '../utils/formatters';
 
@@ -38,13 +39,15 @@ const LEGAL_PAGE_TABS: Array<{ key: LegalPageKey; label: string }> = [
 
 export const AdminSettingsPanel: React.FC<{
   settings: PublicPlatformSettings;
+  isSuperAdmin: boolean;
   onUpdated: () => Promise<void>;
   onFeedback: (type: 'ok' | 'err', text: string) => void;
-}> = ({ settings, onUpdated, onFeedback }) => {
+}> = ({ settings, isSuperAdmin, onUpdated, onFeedback }) => {
   const [freeDays, setFreeDays] = useState(String(settings.freeListingDays));
   const [pricing, setPricing] = useState<ListingPricingSettings>(settings.pricing);
   const [channels, setChannels] = useState<PaymentChannelsSettings>(settings.paymentChannels);
   const [legalPages, setLegalPages] = useState<LegalPagesSettings>(settings.legalPages);
+  const [seo, setSeo] = useState<SeoSettings>(settings.seo);
   const [activeLegalKey, setActiveLegalKey] = useState<LegalPageKey>('privacy');
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
@@ -114,6 +117,43 @@ export const AdminSettingsPanel: React.FC<{
     if (res.error) return onFeedback('err', res.error);
     setLegalPages(updated);
     onFeedback('ok', 'تم حفظ محتوى صفحة السياسة القانونية بنجاح.');
+    await onUpdated();
+  };
+
+  const handleSaveSeo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSuperAdmin) {
+      onFeedback('err', 'تعديل إعدادات SEO والمشاركة الاجتماعية مخصص للمدير العام (Super Admin) فقط.');
+      return;
+    }
+    const cleanOrigin = seo.canonicalOrigin.trim().replace(/\/+$/, '');
+    if (!/^https:\/\/[^/]+$/i.test(cleanOrigin)) {
+      onFeedback('err', 'النطاق الأساسي (Canonical Origin) يجب أن يبدأ بـ https:// بدون مسار إضافي.');
+      return;
+    }
+    setSavingKey('seo_settings');
+    const sanitizedSeo: SeoSettings = {
+      ...seo,
+      canonicalOrigin: cleanOrigin,
+      siteName: seo.siteName.trim() || settings.seo.siteName,
+      siteTagline: seo.siteTagline.trim() || settings.seo.siteTagline,
+      defaultTitle: seo.defaultTitle.trim() || settings.seo.defaultTitle,
+      defaultDescription: seo.defaultDescription.trim() || settings.seo.defaultDescription,
+      defaultOgImageUrl: seo.defaultOgImageUrl.trim() || settings.seo.defaultOgImageUrl,
+      primaryCountry: seo.primaryCountry.trim() || 'EG',
+      primaryRegionLabel: seo.primaryRegionLabel.trim() || 'جمهورية مصر العربية',
+      officialWhatsApp: seo.officialWhatsApp.trim(),
+      officialEmail: seo.officialEmail.trim(),
+    };
+    const res = await updateSiteSettingWithLog(
+      'seo_settings',
+      asJsonValue(sanitizedSeo),
+      'SEO, canonical URL, Open Graph and social sharing metadata configuration'
+    );
+    setSavingKey(null);
+    if (res.error) return onFeedback('err', res.error);
+    setSeo(sanitizedSeo);
+    onFeedback('ok', 'تم حفظ إعدادات SEO والمشاركة الاجتماعية وتسجيل التعديل.');
     await onUpdated();
   };
 
@@ -388,6 +428,198 @@ export const AdminSettingsPanel: React.FC<{
             <Save className="h-3.5 w-3.5" />
             <span>{savingKey === 'legal_pages' ? 'جاري الحفظ...' : 'حفظ الصفحة القانونية'}</span>
           </button>
+        </div>
+      </form>
+
+      {/* SEO & Social Sharing Settings (Super Admin Only) */}
+      <form
+        onSubmit={handleSaveSeo}
+        className="rounded-xl border border-slate-200 bg-white p-6 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2">
+            <Globe className="h-5 w-5 text-emerald-700" />
+            <div>
+              <h3 className="text-base font-bold text-navy-900">
+                إعدادات محركات البحث (SEO) والمشاركة الاجتماعية
+              </h3>
+              <p className="text-xs text-slate-600">
+                تتحكم في عنوان المنصة ووصفها الافتراضي وصورة Open Graph والنطاق الرسمي والفهرسة.
+              </p>
+            </div>
+          </div>
+          {!isSuperAdmin ? (
+            <span className="rounded bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+              للقراءة فقط — التعديل متاح للمدير العام فقط
+            </span>
+          ) : (
+            <span className="rounded bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+              صلاحية المدير العام مفعّلة
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-bold text-navy-900">اسم الموقع في محركات البحث</label>
+            <input
+              type="text"
+              required
+              disabled={!isSuperAdmin}
+              value={seo.siteName}
+              onChange={(e) => setSeo((p) => ({ ...p, siteName: e.target.value }))}
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-navy-900">الشعار النصي المختصر</label>
+            <input
+              type="text"
+              required
+              disabled={!isSuperAdmin}
+              value={seo.siteTagline}
+              onChange={(e) => setSeo((p) => ({ ...p, siteTagline: e.target.value }))}
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-navy-900">
+              العنوان الافتراضي للصفحة الرئيسية (Title)
+            </label>
+            <input
+              type="text"
+              required
+              disabled={!isSuperAdmin}
+              value={seo.defaultTitle}
+              onChange={(e) => setSeo((p) => ({ ...p, defaultTitle: e.target.value }))}
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-bold text-navy-900">
+              الوصف الافتراضي لمحركات البحث والسوشيال ميديا (Meta Description)
+            </label>
+            <textarea
+              rows={2}
+              required
+              disabled={!isSuperAdmin}
+              value={seo.defaultDescription}
+              onChange={(e) => setSeo((p) => ({ ...p, defaultDescription: e.target.value }))}
+              className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm disabled:bg-slate-50"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-navy-900">
+              رابط النطاق الأساسي المعتمد (Canonical Origin)
+            </label>
+            <input
+              type="url"
+              dir="ltr"
+              required
+              disabled={!isSuperAdmin}
+              value={seo.canonicalOrigin}
+              onChange={(e) => setSeo((p) => ({ ...p, canonicalOrigin: e.target.value }))}
+              placeholder="https://www.share-ek.com"
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-navy-900">
+              رابط صورة المشاركة الافتراضية (OG Image 1200×630)
+            </label>
+            <input
+              type="url"
+              dir="ltr"
+              required
+              disabled={!isSuperAdmin}
+              value={seo.defaultOgImageUrl}
+              onChange={(e) => setSeo((p) => ({ ...p, defaultOgImageUrl: e.target.value }))}
+              placeholder="https://www.share-ek.com/og-shareek.jpg"
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-navy-900">واتساب التواصل الرسمي (Schema)</label>
+            <input
+              type="text"
+              dir="ltr"
+              disabled={!isSuperAdmin}
+              value={seo.officialWhatsApp}
+              onChange={(e) => setSeo((p) => ({ ...p, officialWhatsApp: e.target.value }))}
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-navy-900">
+              البريد الرسمي للظهور في Schema (اختياري)
+            </label>
+            <input
+              type="email"
+              dir="ltr"
+              disabled={!isSuperAdmin}
+              value={seo.officialEmail}
+              onChange={(e) => setSeo((p) => ({ ...p, officialEmail: e.target.value }))}
+              placeholder="support@share-ek.com"
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-50"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-6 pt-1">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-navy-900">
+            <input
+              type="checkbox"
+              disabled={!isSuperAdmin}
+              checked={seo.allowPublicIndexing}
+              onChange={(e) => setSeo((p) => ({ ...p, allowPublicIndexing: e.target.checked }))}
+            />
+            <span>السماح بفهرسة الصفحات العامة والإعلانات المنشورة في Google</span>
+          </label>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-navy-900">
+            <input
+              type="checkbox"
+              disabled={!isSuperAdmin}
+              checked={seo.officialContactEnabled}
+              onChange={(e) =>
+                setSeo((p) => ({ ...p, officialContactEnabled: e.target.checked }))
+              }
+            />
+            <span>تضمين قناة التواصل الرسمية للمنصة في البيانات المنظمة (Organization)</span>
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-600">
+          <div className="flex flex-wrap gap-4" dir="ltr">
+            <a
+              href="/robots.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
+            >
+              <span>/robots.txt</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+            <a
+              href="/sitemap.xml"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
+            >
+              <span>/sitemap.xml</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+
+          {isSuperAdmin ? (
+            <button
+              type="submit"
+              disabled={savingKey === 'seo_settings'}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-navy-900 px-5 text-xs font-bold text-white hover:bg-navy-800 disabled:opacity-60"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{savingKey === 'seo_settings' ? 'جاري الحفظ...' : 'حفظ إعدادات SEO'}</span>
+            </button>
+          ) : null}
         </div>
       </form>
     </div>

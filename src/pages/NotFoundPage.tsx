@@ -1,9 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { SeoHead } from '../components/SeoHead';
 
 export const NotFoundPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[720px] px-4 py-20 text-center sm:px-6">
+      <SeoHead
+        title="الصفحة غير موجودة (404) | ShareEK – شريك العقاري"
+        description="الرابط المطلوب غير متاح على منصة شريك العقاري."
+        canonicalPath="/404"
+        noindex
+      />
       <p className="text-sm font-bold text-emerald-700 tabular-nums">404</p>
       <h1 className="mt-2 text-3xl font-extrabold text-navy-900">
         الصفحة غير موجودة

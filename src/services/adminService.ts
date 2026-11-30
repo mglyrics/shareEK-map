@@ -1,4 +1,5 @@
 import { supabase } from '../integrations/supabase/client';
+import { clearPublicSettingsCache } from './settingsService';
 import type {
   DbAdminRole,
   DbContactMessageStatus,
@@ -628,6 +629,9 @@ export async function updateSiteSettingWithLog(
     setting_value: value,
     setting_description: description,
   });
+  if (!error) {
+    clearPublicSettingsCache();
+  }
   return { error: error ? error.message : null };
 }
 

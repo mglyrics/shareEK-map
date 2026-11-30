@@ -18,14 +18,17 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { PhaseNoticeBanner } from '../components/PhaseNoticeBanner';
+import { SeoHead } from '../components/SeoHead';
 import { useFavorites } from '../hooks/useFavorites';
 import {
+  getAllLocations,
   getPropertyByIdOrSlug,
   incrementPropertyViews,
   submitPropertyInquiry,
   submitPropertyReport,
 } from '../services/propertyService';
-import { ListingPlanType, PropertyListing } from '../types/database';
+import { DEFAULT_SEO_SETTINGS, getPublicSettings } from '../services/settingsService';
+import { ListingPlanType, ListingStatus, LocationNode, PropertyListing, SeoSettings } from '../types/database';
 import {
   CATEGORY_LABELS,
   CONDITION_LABELS,
@@ -36,6 +39,15 @@ import {
   formatAreaSqm,
   formatEgpPrice,
 } from '../utils/formatters';
+import {
+  buildBreadcrumbJsonLd,
+  buildPropertyImageAlt,
+  buildPropertyJsonLd,
+  buildPropertyMetaDescription,
+  buildPropertyPath,
+  buildPropertySeoTitle,
+  buildPropertySocialImageUrl,
+} from '../utils/seo';
 
 export const PropertyDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -43,6 +55,8 @@ export const PropertyDetailsPage: React.FC = () => {
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const [property, setProperty] = useState<PropertyListing | undefined>(undefined);
+  const [locations, setLocations] = useState<LocationNode[]>([]);
+  const [seoSettings, setSeoSettings] = useState<SeoSettings>(DEFAULT_SEO_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -85,17 +99,21 @@ export const PropertyDetailsPage: React.FC = () => {
     setInquirySent(false);
     setReportSubmitted(false);
 
-    getPropertyByIdOrSlug(id).then((res) => {
-      if (!active) return;
-      setProperty(res.property);
-      setSchemaMissing(res.schemaMissing);
-      setLoadError(res.error);
-      setLoading(false);
+    Promise.all([getPropertyByIdOrSlug(id), getAllLocations(), getPublicSettings()]).then(
+      ([res, locRes, settings]) => {
+        if (!active) return;
+        setProperty(res.property);
+        setSchemaMissing(res.schemaMissing);
+        setLoadError(res.error);
+        setLocations(locRes.items);
+        setSeoSettings(settings.seo);
+        setLoading(false);
 
-      if (res.property && !res.property.isVisualExample) {
-        void incrementPropertyViews(res.property.id);
+        if (res.property && !res.property.isVisualExample) {
+          void incrementPropertyViews(res.property.id);
+        }
       }
-    });
+    );
 
     return () => {
       active = false;
@@ -124,6 +142,13 @@ export const PropertyDetailsPage: React.FC = () => {
   if (!property) {
     return (
       <div className="mx-auto max-w-[1280px] px-4 py-16 text-center sm:px-6 lg:px-8">
+        <SeoHead
+          title="العقار غير موجود | ShareEK – شريك العقاري"
+          description="الإعلان العقاري المطلوب غير متاح أو تم حذفه أو انتهت مدة نشره."
+          canonicalPath={`/properties/${id || ''}`}
+          noindex
+          seoSettings={seoSettings}
+        />
         <h1 className="text-2xl font-extrabold text-navy-900">العقار غير موجود</h1>
         <p className="mt-2 text-sm text-slate-600">
           {loadError || 'ربما تم حذف الإعلان أو أرشفته أو انتهت مدة نشره المقررة.'}
@@ -141,6 +166,38 @@ export const PropertyDetailsPage: React.FC = () => {
 
   const favorite = isFavorite(property.id);
   const currentImage = property.media[activeMediaIndex] ?? property.media[0];
+  const govNode = locations.find((l) => l.id === property.governorateId);
+  const cityNode = property.cityId ? locations.find((l) => l.id === property.cityId) : undefined;
+  const govSlug = govNode?.slug;
+  const citySlug = cityNode?.slug;
+  const isIndexableListing =
+    property.status === ListingStatus.Published &&
+    !property.archivedAt &&
+    (!property.expiresAt || new Date(property.expiresAt).getTime() > Date.now());
+  const propertyCanonicalPath = buildPropertyPath(property);
+  const seoTitle = buildPropertySeoTitle(property, seoSettings.siteTagline);
+  const seoDescription = buildPropertyMetaDescription(property);
+  const socialImageUrl = buildPropertySocialImageUrl(property, seoSettings);
+  const primaryImageAlt =
+    currentImage?.altText?.trim() || buildPropertyImageAlt(property, activeMediaIndex);
+
+  const breadcrumbItems: Array<{ name: string; path: string }> = [
+    { name: 'الرئيسية', path: '/' },
+    ...(govSlug
+      ? [{ name: property.governorateName, path: `/gov/${govSlug}` }]
+      : [{ name: 'بحث العقارات', path: '/search' }]),
+    ...(govSlug && citySlug && property.cityName !== '—'
+      ? [{ name: property.cityName, path: `/gov/${govSlug}/${citySlug}` }]
+      : []),
+    { name: property.title, path: propertyCanonicalPath },
+  ];
+
+  const propertyJsonLd = isIndexableListing
+    ? [
+        buildPropertyJsonLd(property, seoSettings),
+        buildBreadcrumbJsonLd(breadcrumbItems, seoSettings.canonicalOrigin),
+      ]
+    : undefined;
 
   const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,15 +273,41 @@ export const PropertyDetailsPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
+      <SeoHead
+        title={seoTitle}
+        description={seoDescription}
+        canonicalPath={propertyCanonicalPath}
+        noindex={!isIndexableListing}
+        ogType="article"
+        ogImage={socialImageUrl}
+        ogImageAlt={primaryImageAlt}
+        jsonLd={propertyJsonLd}
+        seoSettings={seoSettings}
+      />
+
       {/* Breadcrumb */}
-      <nav aria-label="مسار التنقل" className="mb-6 flex items-center gap-2 text-xs text-slate-500">
+      <nav aria-label="مسار التنقل" className="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <Link to="/" className="hover:text-navy-900">
           الرئيسية
         </Link>
         <span aria-hidden="true">/</span>
-        <Link to="/search" className="hover:text-navy-900">
-          بحث العقارات
-        </Link>
+        {govSlug ? (
+          <Link to={`/gov/${govSlug}`} className="hover:text-navy-900">
+            {property.governorateName}
+          </Link>
+        ) : (
+          <Link to="/search" className="hover:text-navy-900">
+            بحث العقارات
+          </Link>
+        )}
+        {govSlug && citySlug && property.cityName !== '—' ? (
+          <>
+            <span aria-hidden="true">/</span>
+            <Link to={`/gov/${govSlug}/${citySlug}`} className="hover:text-navy-900">
+              {property.cityName}
+            </Link>
+          </>
+        ) : null}
         <span aria-hidden="true">/</span>
         <span className="truncate font-semibold text-navy-900">{property.title}</span>
       </nav>
@@ -236,8 +319,9 @@ export const PropertyDetailsPage: React.FC = () => {
             <div className="aspect-[16/10] w-full bg-slate-100">
               <ImageWithFallback
                 src={currentImage?.displayUrl}
-                alt={currentImage?.altText || property.title}
+                alt={primaryImageAlt}
                 loading="eager"
+                fetchPriority="high"
                 fallbackTitle={property.title}
                 className="h-full w-full object-cover"
               />
@@ -258,7 +342,7 @@ export const PropertyDetailsPage: React.FC = () => {
                   >
                     <ImageWithFallback
                       src={media.thumbnailUrl || media.displayUrl}
-                      alt={media.altText || `${property.title} - صورة ${idx + 1}`}
+                      alt={media.altText?.trim() || buildPropertyImageAlt(property, idx)}
                       fallbackTitle={property.title}
                       className="h-full w-full object-cover"
                     />

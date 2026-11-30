@@ -4,23 +4,64 @@ import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { PhaseNoticeBanner } from '../components/PhaseNoticeBanner';
 import { PropertyCard } from '../components/PropertyCard';
 import { SearchFilterBar } from '../components/SearchFilterBar';
+import { SeoHead } from '../components/SeoHead';
 import { useFavorites } from '../hooks/useFavorites';
 import { usePropertySearch } from '../hooks/usePropertySearch';
 import { PropertySearchFilters } from '../types/database';
+import { PURPOSE_LABELS } from '../utils/formatters';
+import { buildBreadcrumbJsonLd } from '../utils/seo';
 
 export const SearchPage: React.FC = () => {
   const { filters, updateFilters, resetFilters, results, loading } = usePropertySearch();
   const { isFavorite, toggleFavorite } = useFavorites();
 
+  const hasSearchFilters =
+    Boolean(filters.query.trim()) ||
+    filters.purpose !== 'all' ||
+    filters.category !== 'all' ||
+    (filters.governorateId && filters.governorateId !== 'all') ||
+    Boolean(filters.cityId) ||
+    typeof filters.minPrice === 'number' ||
+    typeof filters.maxPrice === 'number' ||
+    typeof filters.minArea === 'number' ||
+    typeof filters.bedrooms === 'number' ||
+    filters.sortBy !== 'newest' ||
+    filters.page > 1;
+
+  const purposeLabel =
+    filters.purpose !== 'all' ? PURPOSE_LABELS[filters.purpose] : 'للبيع والإيجار';
+
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
-          بحث العقارات في مصر
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-600">
-          صفّ النتائج حسب الغرض العقاري، الفئة، المحافظة، المدينة، السعر، والمساحة.
-        </p>
+      <SeoHead
+        title={`بحث العقارات ${purposeLabel} في مصر | ShareEK – شريك العقاري`}
+        description="ابحث عن الشقق والفيلات والأراضي والمحال التجارية والمقار الإدارية في جميع محافظات مصر والمدن الجديدة مع التصفية حسب السعر والمساحة والموقع."
+        canonicalPath="/search"
+        robots={
+          hasSearchFilters
+            ? 'noindex, follow'
+            : 'index, follow, max-image-preview:large, max-snippet:-1'
+        }
+        jsonLd={buildBreadcrumbJsonLd([
+          { name: 'الرئيسية', path: '/' },
+          { name: 'بحث العقارات', path: '/search' },
+        ])}
+      />
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
+            بحث العقارات في مصر
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-600">
+            صفّ النتائج حسب الغرض العقاري، الفئة، المحافظة، المدينة، السعر، والمساحة.
+          </p>
+        </div>
+        <Link
+          to="/locations"
+          className="text-xs font-bold text-emerald-700 hover:underline"
+        >
+          تصفح حسب المحافظات والمدن الجديدة
+        </Link>
       </div>
 
       {/* Primary Search Filter Bar */}

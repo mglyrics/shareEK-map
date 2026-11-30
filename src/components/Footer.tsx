@@ -49,8 +49,13 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/locations" className="hover:text-white">
+                  المحافظات والمدن الجديدة
+                </Link>
+              </li>
+              <li>
                 <Link to="/projects" className="hover:text-white">
-                  المدن الجديدة ومشاريع الدولة
+                  مشاريع الدولة الرسمية
                 </Link>
               </li>
               <li>
@@ -125,9 +130,9 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-navy-800 pt-6 text-xs text-slate-400 sm:flex-row sm:items-center">
-          <p>© {currentYear} ShareEK - شريك العقاري. جميع الحقوق محفوظة.</p>
+          <p>© {currentYear} ShareEK – شريك العقاري. جميع الحقوق محفوظة.</p>
           <p dir="ltr" className="font-medium text-slate-400">
-            https://share-ek.com
+            https://www.share-ek.com
           </p>
         </div>
       </div>

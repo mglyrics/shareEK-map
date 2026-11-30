@@ -56,6 +56,7 @@ import {
   DEFAULT_LEGAL_PAGES,
   DEFAULT_LISTING_PRICING,
   DEFAULT_PAYMENT_CHANNELS,
+  DEFAULT_SEO_SETTINGS,
   getPublicSettings,
   type PublicPlatformSettings,
 } from '../services/settingsService';
@@ -136,6 +137,7 @@ export const AdminDashboardPage: React.FC = () => {
     pricing: DEFAULT_LISTING_PRICING,
     paymentChannels: DEFAULT_PAYMENT_CHANNELS,
     legalPages: DEFAULT_LEGAL_PAGES,
+    seo: DEFAULT_SEO_SETTINGS,
     schemaMissing: false,
   });
 
@@ -248,7 +250,7 @@ export const AdminDashboardPage: React.FC = () => {
       getProfilesForAdmin(),
       getContactMessagesForAdmin(),
       getAdminLogs(60),
-      getPublicSettings(),
+      getPublicSettings(true),
       verifiedRole === AdminRole.SuperAdmin
         ? getAdminRolesList()
         : Promise.resolve({ items: [] as AdminRoleRecord[], error: null }),
@@ -1354,6 +1356,7 @@ export const AdminDashboardPage: React.FC = () => {
           {activeTab === 'settings' && isFullAdmin ? (
             <AdminSettingsPanel
               settings={settings}
+              isSuperAdmin={isSuperAdmin}
               onUpdated={loadRoleScopedData}
               onFeedback={showFeedback}
             />

@@ -343,3 +343,19 @@ export interface PaymentChannelsSettings {
   whatsapp: string;
   instapayHandle?: string;
 }
+
+export interface SeoSettings {
+  siteName: string;
+  siteTagline: string;
+  defaultTitle: string;
+  defaultDescription: string;
+  defaultOgImageUrl: string;
+  canonicalOrigin: string;
+  primaryCountry: string;
+  primaryRegionLabel: string;
+  allowPublicIndexing: boolean;
+  officialContactEnabled: boolean;
+  officialWhatsApp: string;
+  officialEmail: string;
+}
+

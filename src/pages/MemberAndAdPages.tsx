@@ -48,6 +48,7 @@ import {
   DEFAULT_FREE_LISTING_DAYS,
   DEFAULT_LISTING_PRICING,
   DEFAULT_PAYMENT_CHANNELS,
+  DEFAULT_SEO_SETTINGS,
   getPublicSettings,
   type PublicPlatformSettings,
 } from '../services/settingsService';
@@ -988,6 +989,7 @@ export const MemberSectionPage: React.FC<{
       disclaimer: { title: '', updatedAt: '', sections: [] },
       ad_policy: { title: '', updatedAt: '', sections: [] },
     },
+    seo: DEFAULT_SEO_SETTINGS,
     schemaMissing: false,
   });
 
